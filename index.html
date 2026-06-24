@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cockpit Reach/Stack Calculator</title>
+<style>
+  :root{
+    --bg:#0d1117;
+    --panel:#151b23;
+    --panel2:#1c2430;
+    --line:#26303d;
+    --ink:#e8edf3;
+    --dim:#7d8a9a;
+    --amber:#e8a23a;
+    --mono: 'SF Mono', 'Roboto Mono', 'Courier New', monospace;
+    --sans: -apple-system, 'Inter', 'Segoe UI', Roboto, Arial, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);}
+  body{padding:18px 14px 60px;}
+  h1{
+    font-size:1.05rem;
+    letter-spacing:.02em;
+    margin:0 0 2px;
+    font-weight:650;
+  }
+  .sub{
+    color:var(--dim);
+    font-size:.78rem;
+    margin:0 0 18px;
+    line-height:1.4;
+  }
+
+  /* ---- Comparison strip ---- */
+  .compare-strip{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:14px 16px;
+    margin-bottom:18px;
+  }
+  .compare-strip h2{
+    font-size:.72rem;
+    text-transform:uppercase;
+    letter-spacing:.08em;
+    color:var(--dim);
+    margin:0 0 12px;
+    font-weight:650;
+  }
+  .gap-table{
+    width:100%;
+    border-collapse:collapse;
+    font-family:var(--mono);
+    font-size:.78rem;
+  }
+  .gap-table th{
+    text-align:left;
+    font-family:var(--sans);
+    font-size:.66rem;
+    text-transform:uppercase;
+    letter-spacing:.05em;
+    color:var(--dim);
+    padding:4px 6px;
+    font-weight:600;
+  }
+  .gap-table td{
+    padding:7px 6px;
+    border-top:1px solid var(--line);
+  }
+  .gap-table td.metric{
+    color:var(--dim);
+    font-family:var(--sans);
+    font-size:.74rem;
+  }
+  .gap-table td.num{ color:var(--ink); font-weight:600; }
+
+  /* ---- Columns ---- */
+  .columns{
+    display:flex;
+    flex-direction:column;
+    gap:16px;
+  }
+  @media (min-width: 640px){
+    .columns{ flex-direction:row; flex-wrap:wrap; }
+    .col{ flex:1 1 calc(50% - 8px); min-width:280px; }
+  }
+  @media (min-width: 1300px){
+    .col{ flex:1 1 0; }
+  }
+
+  .col{
+    border-radius:14px;
+    border:1px solid var(--accent-dim);
+    overflow:hidden;
+  }
+
+  .col-header{
+    padding:12px 16px;
+    font-weight:700;
+    font-size:.9rem;
+    display:flex;
+    flex-direction:column;
+    gap:2px;
+    background:var(--accent-bg);
+    color:var(--accent);
+  }
+  .col-header .size-tag{
+    font-family:var(--mono);
+    font-size:.74rem;
+    opacity:.8;
+    font-weight:500;
+  }
+
+  .panel{ background:var(--panel); padding:16px; }
+  .panel + .panel{ border-top:1px solid var(--line); }
+  .panel h3{
+    font-size:.68rem;
+    text-transform:uppercase;
+    letter-spacing:.08em;
+    color:var(--dim);
+    margin:0 0 12px;
+    font-weight:650;
+  }
+
+  .field{margin-bottom:14px;}
+  .field:last-child{margin-bottom:0;}
+  .field-label{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    margin-bottom:7px;
+  }
+  .field-label span:first-child{
+    font-size:.82rem;
+    color:var(--ink);
+    font-weight:500;
+  }
+  .field-value{
+    font-family:var(--mono);
+    font-size:.95rem;
+    font-weight:600;
+    color:var(--accent);
+  }
+
+  select{
+    width:100%;
+    background:var(--panel2);
+    border:1px solid var(--line);
+    color:var(--ink);
+    font-family:var(--mono);
+    font-size:.95rem;
+    font-weight:600;
+    padding:11px 12px;
+    border-radius:8px;
+    appearance:none;
+    -webkit-appearance:none;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='8' viewBox='0 0 14 8'><path d='M1 1L7 7L13 1' stroke='%237d8a9a' stroke-width='1.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+    background-repeat:no-repeat;
+    background-position:right 12px center;
+    padding-right:32px;
+  }
+  select:focus{ outline:2px solid var(--accent); outline-offset:1px; }
+
+  .fixed-note{
+    display:flex;
+    justify-content:space-between;
+    background:var(--panel2);
+    border:1px solid var(--line);
+    border-radius:8px;
+    padding:8px 11px;
+    font-size:.74rem;
+    color:var(--dim);
+  }
+  .fixed-note b{color:var(--ink); font-family:var(--mono);}
+
+  .results-panel{ background:var(--panel2); }
+  .result-grid{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .result-card{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:9px;
+    padding:11px;
+  }
+  .result-card .lbl{
+    font-size:.64rem;
+    text-transform:uppercase;
+    letter-spacing:.06em;
+    color:var(--dim);
+    margin-bottom:5px;
+  }
+  .result-card .val{
+    font-family:var(--mono);
+    font-size:1.3rem;
+    font-weight:700;
+    line-height:1;
+    color:var(--ink);
+  }
+  .result-card .delta{ font-family:var(--mono); font-size:.72rem; margin-top:4px; }
+  .delta.pos{color:var(--amber);}
+  .delta.neg{color:var(--accent);}
+  .delta.zero{color:var(--dim);}
+
+  .reset-btn{
+    width:100%;
+    background:var(--panel2);
+    border:1px solid var(--line);
+    color:var(--dim);
+    padding:9px;
+    border-radius:8px;
+    font-family:var(--sans);
+    font-size:.74rem;
+    cursor:pointer;
+    margin-top:12px;
+  }
+  .reset-btn:active{border-color:var(--ink);}
+
+  footer{
+    text-align:center;
+    color:var(--dim);
+    font-size:.68rem;
+    margin-top:22px;
+    line-height:1.6;
+  }
+</style>
+</head>
+<body>
+
+<h1>Cockpit Reach/Stack Calculator</h1>
+<p class="sub">Set stem &amp; spacers independently for each bike and compare the resulting reach/stack side by side.</p>
+
+<div class="compare-strip">
+  <h2>Reach / Stack — All Setups</h2>
+  <table class="gap-table" id="gapTable"></table>
+</div>
+
+<div class="columns" id="columns"></div>
+
+<footer>
+  Reach/stack are measured to the centre of the bar clamp at the top of the stem, the same convention GeometryGeeks uses for frame reach/stack.<br>
+  Spacers stack along the steerer axis (using each bike's own head tube angle); the stem then rotates from there at its own angle. Stem clamp body height fixed at 40mm.
+</footer>
+
+<script>
+// ---- Bike data: add/remove entries here to change the lineup ----
+const bikeDefs = [
+  { id:"scott_cr1_s52", name:"Scott CR1 2014", size:"S/52", reach:379, stack:545, headAngle:73, accent:"#e0566b", accentDim:"#a13348", accentBg:"#2a1419" },
+  { id:"tarmac_520", name:"Specialized S-Works Tarmac SL4 2014", size:"520.0", reach:386, stack:526, headAngle:73, accent:"#e8a23a", accentDim:"#9c6c1f", accentBg:"#2a2013" },
+  { id:"r088_52", name:"Spcycle R088 2025", size:"52", reach:380, stack:527, headAngle:72.5, accent:"#9b8cff", accentDim:"#5d4fc4", accentBg:"#1c1a36" },
+  { id:"r088_54", name:"Spcycle R088 2025", size:"54", reach:384, stack:545, headAngle:73,   accent:"#2dd4a8", accentDim:"#1a8f72", accentBg:"#10241d" }
+];
+
+const bikes = {}; // runtime lookup by id
+bikeDefs.forEach(b => bikes[b.id] = b);
+
+function buildColumns(){
+  const container = document.getElementById('columns');
+  container.innerHTML = bikeDefs.map(b => `
+    <div class="col" style="--accent:${b.accent}; --accent-dim:${b.accentDim}; --accent-bg:${b.accentBg};">
+      <div class="col-header">
+        <span>${b.name}</span>
+        <span class="size-tag">Size ${b.size} · Reach ${b.reach} · Stack ${b.stack}</span>
+      </div>
+
+      <div class="panel">
+        <h3>Stem &amp; Spacers</h3>
+        <div class="field">
+          <div class="field-label">
+            <span>Stem length</span>
+          </div>
+          <select id="lenSelect_${b.id}" onchange="update()">
+            <option value="60">60 mm</option>
+            <option value="70">70 mm</option>
+            <option value="80">80 mm</option>
+            <option value="90">90 mm</option>
+            <option value="100" selected>100 mm</option>
+            <option value="110">110 mm</option>
+            <option value="120">120 mm</option>
+            <option value="130">130 mm</option>
+            <option value="140">140 mm</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <span>Stem angle</span>
+          </div>
+          <select id="angSelect_${b.id}" onchange="update()">
+            <option value="-17">−17° (steep down)</option>
+            <option value="-10">−10°</option>
+            <option value="-6" selected>−6° (standard)</option>
+            <option value="0">0° (flat)</option>
+            <option value="6">+6° (flipped up)</option>
+            <option value="10">+10° (flipped up)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <span>Spacer height (under stem)</span>
+          </div>
+          <select id="spcSelect_${b.id}" onchange="update()">
+            <option value="0">0 mm</option>
+            <option value="5">5 mm</option>
+            <option value="10" selected>10 mm</option>
+            <option value="15">15 mm</option>
+            <option value="20">20 mm</option>
+            <option value="25">25 mm</option>
+            <option value="30">30 mm</option>
+            <option value="35">35 mm</option>
+            <option value="40">40 mm</option>
+            <option value="45">45 mm</option>
+            <option value="50">50 mm</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="fixed-note">
+          <span>Stem height (clamp body)</span>
+          <b>40mm — fixed</b>
+        </div>
+      </div>
+
+      <div class="panel results-panel">
+        <h3>Resulting Reach / Stack</h3>
+        <div class="result-grid">
+          <div class="result-card">
+            <div class="lbl">Reach</div>
+            <div class="val" id="reachOut_${b.id}">${b.reach} mm</div>
+            <div class="delta zero" id="reachDelta_${b.id}">±0 from baseline</div>
+          </div>
+          <div class="result-card">
+            <div class="lbl">Stack</div>
+            <div class="val" id="stackOut_${b.id}">${b.stack} mm</div>
+            <div class="delta zero" id="stackDelta_${b.id}">±0 from baseline</div>
+          </div>
+        </div>
+        <button class="reset-btn" onclick="resetBike('${b.id}')">Reset to 100mm / −6° / 10mm</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+function resetBike(id){
+  document.getElementById(`lenSelect_${id}`).value = "100";
+  document.getElementById(`angSelect_${id}`).value = "-6";
+  document.getElementById(`spcSelect_${id}`).value = "10";
+  update();
+}
+
+function calcOne(id){
+  const bike = bikes[id];
+  const len = parseFloat(document.getElementById(`lenSelect_${id}`).value);
+  const ang = parseFloat(document.getElementById(`angSelect_${id}`).value);
+  const spacer = parseFloat(document.getElementById(`spcSelect_${id}`).value);
+
+  const headRad = bike.headAngle * Math.PI / 180;
+  const spacerDX = -spacer * Math.cos(headRad);
+  const spacerDY = spacer * Math.sin(headRad);
+
+  const stemRad = ang * Math.PI / 180;
+  const stemDX = len * Math.cos(stemRad);
+  const stemDY = len * Math.sin(stemRad);
+
+  const newReach = bike.reach + spacerDX + stemDX;
+  const newStack = bike.stack + spacerDY + stemDY;
+
+  document.getElementById(`reachOut_${id}`).textContent = newReach.toFixed(0) + " mm";
+  document.getElementById(`stackOut_${id}`).textContent = newStack.toFixed(0) + " mm";
+
+  setDelta(`reachDelta_${id}`, newReach - bike.reach);
+  setDelta(`stackDelta_${id}`, newStack - bike.stack);
+
+  return { reach: newReach, stack: newStack };
+}
+
+function setDelta(id, diff){
+  const el = document.getElementById(id);
+  const rounded = diff.toFixed(0);
+  if (Math.abs(diff) < 0.5){
+    el.textContent = "±0 from baseline";
+    el.className = "delta zero";
+  } else if (diff > 0){
+    el.textContent = "+" + rounded + " mm from baseline";
+    el.className = "delta pos";
+  } else {
+    el.textContent = rounded + " mm from baseline";
+    el.className = "delta neg";
+  }
+}
+
+function buildGapTable(results){
+  const table = document.getElementById('gapTable');
+  let head = "<tr><th>Setup</th><th>Reach</th><th>Stack</th></tr>";
+  let rows = bikeDefs.map(b => {
+    const r = results[b.id];
+    return `<tr>
+      <td class="metric" style="color:${b.accent}">${b.name} ${b.size}</td>
+      <td class="num">${r.reach.toFixed(0)} mm</td>
+      <td class="num">${r.stack.toFixed(0)} mm</td>
+    </tr>`;
+  }).join("");
+  table.innerHTML = head + rows;
+}
+
+function update(){
+  const results = {};
+  bikeDefs.forEach(b => { results[b.id] = calcOne(b.id); });
+  buildGapTable(results);
+}
+
+buildColumns();
+update();
+</script>
+
+</body>
+</html>
